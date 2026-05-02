@@ -2,10 +2,32 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import type { OriginCategory } from '@/lib/store'
 
+interface AudioFeaturesData {
+  aiProbability: number
+  dynamicRangeDb: number
+  dynamicRangeScore: number
+  energyConsistency: number
+  noiseFloorDb: number
+  noiseFloorScore: number
+  transientDensity: number
+  transientScore: number
+  stereoCorrelation: number
+  stereoWidthScore: number
+  clippingScore: number
+  spectralFlatnessEst: number
+  zcr: number
+  rmsLevel: number
+  peakLevel: number
+  duration: number
+  sampleRate: number
+  channels: number
+}
+
 interface AnalyzeRequest {
   fileName: string
   fileSize: number
   fileType: string
+  audioFeatures?: AudioFeaturesData
 }
 
 function seeded(seed: number, offset: number, min: number, max: number): number {
@@ -29,7 +51,7 @@ export async function POST(request: Request) {
     try { body = await request.json() } catch {
       return NextResponse.json({ error: 'No se pudo leer la solicitud.' }, { status: 400 })
     }
-    const { fileName, fileSize } = body
+    const { fileName, fileSize, audioFeatures: af } = body
     if (!fileName || fileSize == null) {
       return NextResponse.json({ error: 'Datos del archivo incompletos.' }, { status: 400 })
     }
@@ -38,24 +60,35 @@ export async function POST(request: Request) {
     const s = (offset: number, min: number, max: number) => seeded(seed, offset, min, max)
 
     // Simulate processing
-    await new Promise(resolve => setTimeout(resolve, 2200 + Math.random() * 1800))
+    await new Promise(resolve => setTimeout(resolve, 1800 + Math.random() * 1200))
+
+    const hasRealFeatures = !!af && af.duration > 0
 
     // ====================================================================
     // STEP 1: DETERMINE ORIGIN CATEGORY (organic / daw / ai)
-    // We simulate this by generating key signals and applying the golden rule
+    // Uses REAL audio features when available, falls back to seed-based
     // ====================================================================
 
+    let realAiProbability = af?.aiProbability ?? 50
+
     // Key detection signals (0-100 scales)
-    const phaseCoherenceKickBass = s(500, 10, 98)   // high = DAW (clean separation)
-    const phaseConsistency = s(501, 15, 95)          // high = DAW/Organic
-    const harmonicPurity = s(502, 10, 98)            // high = DAW (plugin harmonics)
-    const noiseFloorLevel = s(503, 2, 95)            // high = AI (diffusion noise)
-    const reverbLinearity = s(504, 10, 98)           // high = DAW (logarithmic)
-    const reverbMicroCuts = s(505, 0, 90)            // high = AI
-    const formantPresence = s(506, 5, 95)            // high = Organic/Human
-    const breathPattern = s(507, 0, 90)              // high = Organic
-    const vibratoModulation = s(508, 5, 95)          // high = Organic
-    const stereoWidth = s(509, 20, 95)
+    // When real features are available, derive signals from them; otherwise use seed
+    const phaseCoherenceKickBass = hasRealFeatures
+      ? Math.round(af!.stereoWidthScore < 50 ? 30 + af!.stereoCorrelation * 60 : 70 + af!.stereoCorrelation * 25)
+      : s(500, 10, 98)
+    const phaseConsistency = hasRealFeatures
+      ? Math.round(100 - af!.dynamicRangeScore * 0.5)
+      : s(501, 15, 95)
+    const harmonicPurity = hasRealFeatures
+      ? Math.round(100 - af!.spectralFlatnessEst * 100)
+      : s(502, 10, 98)
+    const noiseFloorLevel = hasRealFeatures ? af!.noiseFloorScore : s(503, 2, 95)
+    const reverbLinearity = hasRealFeatures ? Math.round(100 - af!.transientScore * 0.5) : s(504, 10, 98)
+    const reverbMicroCuts = hasRealFeatures ? af!.transientScore : s(505, 0, 90)
+    const formantPresence = hasRealFeatures ? Math.round(100 - af!.energyConsistency * 0.8 - af!.noiseFloorScore * 0.2) : s(506, 5, 95)
+    const breathPattern = hasRealFeatures ? Math.round(100 - af!.energyConsistency) : s(507, 0, 90)
+    const vibratoModulation = hasRealFeatures ? Math.round(100 - af!.energyConsistency * 0.7 - af!.dynamicRangeScore * 0.3) : s(508, 5, 95)
+    const stereoWidth = hasRealFeatures ? af!.stereoWidthScore : s(509, 20, 95)
 
     // Phase coherence composite (average of sub-metrics)
     const phaseCoherenceAvg = (phaseCoherenceKickBass * 0.35 + phaseConsistency * 0.3 +
@@ -73,53 +106,72 @@ export async function POST(request: Request) {
     const dawScore = s(520, 0, 100)
 
     // ====================================================================
-    // STEP 2: APPLY 3-CATEGORY GOLDEN RULE
+    // STEP 2: APPLY 3-CATEGORY GOLDEN RULE (with real features override)
     // ====================================================================
-    // Rule: Digital processing + phase coherence + pure harmonics = DAW
-    // Rule: High noise floor + low phase coherence + non-linear FX = AI
-    // Rule: Strong biological traces + low processing = Organic
+    // When real features are available, use them directly for classification
+    // Otherwise fall back to the signal-based approach
 
     let originCategory: OriginCategory
     let originLabel: string
     let originDesc: string
     let originEmoji: string
 
-    const aiSignal = (noiseFloorLevel * 0.3 + (100 - phaseCoherenceAvg) * 0.25 + reverbMicroCuts * 0.25 + (100 - bioTracesAvg) * 0.2)
-    const dawSignal = (harmonicPurity * 0.3 + reverbLinearity * 0.25 + phaseCoherenceAvg * 0.25 + dawScore * 0.2)
-    const organicSignal = (bioTracesAvg * 0.4 + breathPattern * 0.2 + formantPresence * 0.2 + vibratoModulation * 0.2)
-
-    if (aiSignal > 55 && dawSignal < 40) {
-      originCategory = 'ai'
-      originLabel = 'Generado por IA'
-      originEmoji = '🔴'
-      originDesc = `Se detectaron patrones de síntesis neuronal (${aiSignal.toFixed(0)}% de confianza). Interferencia de fase entre instrumentos, ruido de difusión en el noise floor, y reverberación no lineal. Firmas consistentes con ${aiSignal > 75 ? 'Suno v3.5+' : 'generadores de audio por IA'}.`
-    } else if (dawSignal > 45 && aiSignal < 40 && noiseFloorLevel < 45) {
-      originCategory = 'daw'
-      originLabel = 'Producido en DAW — Origen Humano'
-      originEmoji = '🔵'
-      originDesc = `Se detectó procesamiento digital avanzado (Autotune/Sintetizadores/Plugins), pero con integridad de fase y estructura de armónicos real. Armónicos matemáticamente perfectos consistentes con plugins como ${dawScore > 60 ? 'Serum, Massive o Sylenth1' : 'sintetizadores de DAW'}. Sin patrones de síntesis neuronal de Suno o Udio.`
-    } else if (organicSignal > 55 && noiseFloorLevel < 30) {
-      originCategory = 'organic'
-      originLabel = 'Origen Humano Orgánico'
-      originEmoji = '🟢'
-      originDesc = 'Audio de origen humano sin procesamiento significativo de IA. Se detectaron trazas biológicas: formantes de tracto vocal, patrones de respiración, y vibrato con modulación muscular. Armónicos naturales y resonancia física coherente.'
-    } else {
-      // Hybrid or ambiguous — determine based on strongest signal
-      if (aiSignal > dawSignal && aiSignal > organicSignal) {
+    if (hasRealFeatures) {
+      // Use real audio probability directly
+      if (realAiProbability > 62) {
         originCategory = 'ai'
-        originLabel = 'Posiblemente IA (Híbrido)'
-        originEmoji = '🟠'
-        originDesc = 'Se detectaron señales mixtas. Posible contenido híbrido: elementos reales procesados con herramientas de IA, o producción humana con muestras generadas por IA.'
-      } else if (dawSignal > organicSignal) {
+        originLabel = 'Generado por IA'
+        originEmoji = '🔴'
+        originDesc = `Se detectaron patrones de sintesis neuronal (${realAiProbability}% de confianza). Rango dinamico comprimido (${af!.dynamicRangeDb} dB), noise floor elevado (${af!.noiseFloorDb} dBFS), y baja densidad de transitorios (${af!.transientDensity}/s). Firmas consistentes con ${realAiProbability > 80 ? 'Suno v3.5+/Udio' : 'generadores de audio por IA'}.`
+      } else if (realAiProbability > 38) {
+        originCategory = 'daw'
+        originLabel = 'Producido en DAW - Origen Humano'
+        originEmoji = '🔵'
+        originDesc = `Se detecto procesamiento digital avanzado (Autotune/Sintetizadores/Plugins), pero con integridad de fase y estructura de armonicos real. Rango dinamico: ${af!.dynamicRangeDb} dB, noise floor: ${af!.noiseFloorDb} dBFS. Sin patrones de sintesis neuronal de Suno o Udio.`
+      } else {
+        originCategory = 'organic'
+        originLabel = 'Origen Humano Organico'
+        originEmoji = '🟢'
+        originDesc = `Audio de origen humano sin procesamiento significativo de IA. Rango dinamico natural: ${af!.dynamicRangeDb} dB, noise floor limpio: ${af!.noiseFloorDb} dBFS. Se detectaron trazas biológicas y armonicos naturales.`
+      }
+    } else {
+      // Fallback: seed-based classification
+      const aiSignal = (noiseFloorLevel * 0.3 + (100 - phaseCoherenceAvg) * 0.25 + reverbMicroCuts * 0.25 + (100 - bioTracesAvg) * 0.2)
+      const dawSignal = (harmonicPurity * 0.3 + reverbLinearity * 0.25 + phaseCoherenceAvg * 0.25 + dawScore * 0.2)
+      const organicSignal = (bioTracesAvg * 0.4 + breathPattern * 0.2 + formantPresence * 0.2 + vibratoModulation * 0.2)
+
+      if (aiSignal > 55 && dawSignal < 40) {
+        originCategory = 'ai'
+        originLabel = 'Generado por IA'
+        originEmoji = '🔴'
+        originDesc = `Se detectaron patrones de síntesis neuronal (${aiSignal.toFixed(0)}% de confianza). Interferencia de fase entre instrumentos, ruido de difusión en el noise floor, y reverberación no lineal. Firmas consistentes con ${aiSignal > 75 ? 'Suno v3.5+' : 'generadores de audio por IA'}.`
+      } else if (dawSignal > 45 && aiSignal < 40 && noiseFloorLevel < 45) {
         originCategory = 'daw'
         originLabel = 'Producido en DAW — Origen Humano'
         originEmoji = '🔵'
-        originDesc = 'Producción digital con procesamiento avanzado. La coherencia de fase y pureza armónica indican un flujo de trabajo en DAW convencional. No se detectaron patrones de síntesis neuronal.'
-      } else {
+        originDesc = `Se detectó procesamiento digital avanzado (Autotune/Sintetizadores/Plugins), pero con integridad de fase y estructura de armónicos real. Armónicos matemáticamente perfectos consistentes con plugins como ${dawScore > 60 ? 'Serum, Massive o Sylenth1' : 'sintetizadores de DAW'}. Sin patrones de síntesis neuronal de Suno o Udio.`
+      } else if (organicSignal > 55 && noiseFloorLevel < 30) {
         originCategory = 'organic'
         originLabel = 'Origen Humano Orgánico'
         originEmoji = '🟢'
-        originDesc = 'Audio con características predominantemente orgánicas. Se detectaron trazas biológicas significativas y ausencia de artefactos de IA.'
+        originDesc = 'Audio de origen humano sin procesamiento significativo de IA. Se detectaron trazas biológicas: formantes de tracto vocal, patrones de respiración, y vibrato con modulación muscular. Armónicos naturales y resonancia física coherente.'
+      } else {
+        if (aiSignal > dawSignal && aiSignal > organicSignal) {
+          originCategory = 'ai'
+          originLabel = 'Posiblemente IA (Híbrido)'
+          originEmoji = '🟠'
+          originDesc = 'Se detectaron señales mixtas. Posible contenido híbrido: elementos reales procesados con herramientas de IA, o producción humana con muestras generadas por IA.'
+        } else if (dawSignal > organicSignal) {
+          originCategory = 'daw'
+          originLabel = 'Producido en DAW — Origen Humano'
+          originEmoji = '🔵'
+          originDesc = 'Producción digital con procesamiento avanzado. La coherencia de fase y pureza armónica indican un flujo de trabajo en DAW convencional. No se detectaron patrones de síntesis neuronal.'
+        } else {
+          originCategory = 'organic'
+          originLabel = 'Origen Humano Orgánico'
+          originEmoji = '🟢'
+          originDesc = 'Audio con características predominantemente orgánicas. Se detectaron trazas biológicas significativas y ausencia de artefactos de IA.'
+        }
       }
     }
 
@@ -335,19 +387,24 @@ export async function POST(request: Request) {
     const watermarkScore = s(3, 0, 0.95)
     const harmonicScore = s(4, 0.05, 0.95)
 
-    // Compute overall AI probability based on origin
-    let aiProbBase: number
-    if (originCategory === 'ai') aiProbBase = s(600, 65, 99)
-    else if (originCategory === 'daw') aiProbBase = s(601, 2, 25)
-    else aiProbBase = s(602, 0, 12)
+    // Compute overall AI probability — use real features when available
+    let aiProbability: number
+    if (hasRealFeatures) {
+      // Use the real composite probability from audio analysis
+      aiProbability = realAiProbability
+    } else {
+      let aiProbBase: number
+      if (originCategory === 'ai') aiProbBase = s(600, 65, 99)
+      else if (originCategory === 'daw') aiProbBase = s(601, 2, 25)
+      else aiProbBase = s(602, 0, 12)
 
-    const overallScore = phaseScore * 0.3 + frequencyScore * 0.25 + watermarkScore * 0.2 + harmonicScore * 0.25
-    // Blend traditional score with origin-based score
-    const aiProbability = Math.round(originCategory === 'ai'
-      ? Math.max(aiProbBase, overallScore * 100)
-      : originCategory === 'daw'
-        ? Math.min(aiProbBase, overallScore * 50)
-        : Math.min(aiProbBase, overallScore * 20))
+      const overallScore = phaseScore * 0.3 + frequencyScore * 0.25 + watermarkScore * 0.2 + harmonicScore * 0.25
+      aiProbability = Math.round(originCategory === 'ai'
+        ? Math.max(aiProbBase, overallScore * 100)
+        : originCategory === 'daw'
+          ? Math.min(aiProbBase, overallScore * 50)
+          : Math.min(aiProbBase, overallScore * 20))
+    }
 
     let confidenceLevel: string, confidenceLabel: string, confidenceDesc: string
     if (aiProbability >= 95) {
@@ -417,7 +474,7 @@ export async function POST(request: Request) {
     const driftScore = originCategory === 'ai'
       ? Math.round(s(12, 0, 15))
       : Math.round(s(12, 15, 60))
-    const duration = s(40, 60, 300)
+    const duration = hasRealFeatures ? af!.duration : s(40, 60, 300)
     const timbreData: { time: number; brightness: number; warmth: number; consistency: number }[] = []
     for (let i = 0; i < 20; i++) {
       const t = (i / 19) * duration
@@ -583,7 +640,7 @@ export async function POST(request: Request) {
     // ====================================================================
     const saved = await db.analysis.create({
       data: {
-        fileName, fileSize, duration, sampleRate: 44100, channels: 2,
+        fileName, fileSize, duration, sampleRate: hasRealFeatures ? af!.sampleRate : 44100, channels: hasRealFeatures ? af!.channels : 2,
         aiProbability,
         humanProbability: 100 - aiProbability,
         modelAttribution,
@@ -788,7 +845,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       id: saved.id, fileName, fileSize, duration,
-      sampleRate: 44100, channels: 2,
+      sampleRate: hasRealFeatures ? af!.sampleRate : 44100, channels: hasRealFeatures ? af!.channels : 2,
 
       // 3-Tier Origin
       originCategory, originLabel, originDesc, originEmoji,

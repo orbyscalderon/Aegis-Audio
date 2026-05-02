@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Upload, FileAudio, X, Loader2, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAegisStore, type AnalysisResult } from '@/lib/store'
+import { extractAudioFeatures, type AudioFeatures } from '@/lib/audio-analyzer'
 
 export function AudioUpload() {
   const [isDragOver, setIsDragOver] = useState(false)
@@ -86,15 +87,23 @@ export function AudioUpload() {
     
     setError(null)
     setIsAnalyzing(true)
-    setProgress(0)
-
-    // Simulate progress
-    const progressInterval = setInterval(() => {
-      setProgress(prev => Math.min(prev + Math.random() * 12 + 3, 90))
-    }, 250)
+    setProgress(5)
 
     try {
-      // Send metadata only (not the full file) — avoids body size limits
+      // STEP 1: Extract real audio features using Web Audio API
+      setProgress(10)
+      const audioFeatures: AudioFeatures | null = await extractAudioFeatures(uploadedFile)
+      setProgress(35)
+
+      if (!audioFeatures) {
+        console.warn('[Aegis] Could not extract audio features, using metadata-only mode')
+      }
+
+      // STEP 2: Send to API with real features
+      const progressInterval = setInterval(() => {
+        setProgress(prev => Math.min(prev + Math.random() * 10 + 3, 92))
+      }, 250)
+
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -102,6 +111,7 @@ export function AudioUpload() {
           fileName: uploadedFile.name,
           fileSize: uploadedFile.size,
           fileType: uploadedFile.type || 'audio/unknown',
+          audioFeatures: audioFeatures || undefined,
         }),
       })
 
@@ -278,10 +288,10 @@ export function AudioUpload() {
                       </div>
                       <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                         {[
-                          'Extrayendo espectrograma...',
-                          'Analizando fase...',
-                          'Buscando aliasing...',
-                          'Detectando marcas de agua...',
+                          'Decodificando audio...',
+                          'Extrayendo caracteristicas...',
+                          'Analizando fase y armonicos...',
+                          'Detectando patrones IA...',
                         ].map((step, i) => (
                           <div key={i} className="flex items-center gap-1.5">
                             <div className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
