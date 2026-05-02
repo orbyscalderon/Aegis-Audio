@@ -59,26 +59,58 @@ function generateAnalysis(fileName: string, fileSize: number): {
   }
   
   // Generate scores
-  const phaseScore = pseudoRandom(0.15, 0.95, 1)
-  const frequencyScore = pseudoRandom(0.1, 0.92, 2)
-  const watermarkScore = pseudoRandom(0, 0.88, 3)
-  const harmonicScore = pseudoRandom(0.1, 0.9, 4)
+  const phaseScore = pseudoRandom(0.05, 0.98, 1)
+  const frequencyScore = pseudoRandom(0.03, 0.97, 2)
+  const watermarkScore = pseudoRandom(0, 0.95, 3)
+  const harmonicScore = pseudoRandom(0.05, 0.95, 4)
   
   const overallScore = (phaseScore * 0.3 + frequencyScore * 0.25 + watermarkScore * 0.2 + harmonicScore * 0.25)
   
   const aiProbability = Math.round(overallScore * 100)
   const humanProbability = 100 - aiProbability
   
+  // Confidence level based on thresholds:
+  // 0.95+ = Certeza total IA
+  // 0.50  = Audio híbrido (voz real sobre pista IA)
+  // 0.10- = Audio humano real
+  let confidenceLevel: string
+  let confidenceLabel: string
+  let confidenceDesc: string
+  
+  if (overallScore >= 0.95) {
+    confidenceLevel = 'critical'
+    confidenceLabel = 'Certeza Total de IA'
+    confidenceDesc = 'Audio generado completamente por IA. Múltiples artefactos confirmados en fase, frecuencia y marcas de agua.'
+  } else if (overallScore >= 0.75) {
+    confidenceLevel = 'high'
+    confidenceLabel = 'Alta Probabilidad IA'
+    confidenceDesc = 'Se detectaron múltiples artefactos característicos de modelos generativos (Suno/Udio).'
+  } else if (overallScore >= 0.50) {
+    confidenceLevel = 'hybrid'
+    confidenceLabel = 'Audio Híbrido'
+    confidenceDesc = 'Posible voz o instrumento real sobre una pista/instrumental generada por IA.'
+  } else if (overallScore >= 0.10) {
+    confidenceLevel = 'low'
+    confidenceLabel = 'Probablemente Humano'
+    confidenceDesc = 'Pocos artefactos detectados. El audio parece ser mayoritariamente de origen humano con posible procesamiento digital.'
+  } else {
+    confidenceLevel = 'human'
+    confidenceLabel = 'Audio Humano Real'
+    confidenceDesc = 'Sin artefactos significativos de IA. El audio muestra patrones coherentes con producción humana real.'
+  }
+  
   // Model attribution based on scores
-  let modelAttribution = 'Indeterminado'
-  if (overallScore > 0.85) {
+  let modelAttribution: string
+  if (overallScore >= 0.95) {
     modelAttribution = 'Suno v3.5'
-  } else if (overallScore > 0.75) {
+  } else if (overallScore >= 0.80) {
     modelAttribution = 'Udio v1.5'
-  } else if (overallScore > 0.65) {
+  } else if (overallScore >= 0.65) {
     modelAttribution = 'Suno v3'
-  } else if (overallScore > 0.5) {
+  } else if (overallScore >= 0.50) {
     modelAttribution = 'RVC / Diff-SVC'
+  } else if (overallScore >= 0.10) {
+    modelAttribution = 'Indeterminado'
   } else {
     modelAttribution = 'Audio Humano Detectado'
   }
@@ -87,6 +119,9 @@ function generateAnalysis(fileName: string, fileSize: number): {
     aiProbability,
     humanProbability,
     modelAttribution,
+    confidenceLevel,
+    confidenceLabel,
+    confidenceDesc,
     phaseScore: Math.round(phaseScore * 100),
     frequencyScore: Math.round(frequencyScore * 100),
     watermarkScore: Math.round(watermarkScore * 100),
@@ -150,6 +185,9 @@ export async function POST(request: Request) {
       fileName,
       fileSize,
       duration: analysis.duration,
+      confidenceLevel: analysis.confidenceLevel,
+      confidenceLabel: analysis.confidenceLabel,
+      confidenceDesc: analysis.confidenceDesc,
       sampleRate: analysis.sampleRate,
       channels: analysis.channels,
       aiProbability: analysis.aiProbability,

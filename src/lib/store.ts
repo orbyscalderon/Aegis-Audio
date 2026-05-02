@@ -10,6 +10,9 @@ export interface AnalysisResult {
   aiProbability: number
   humanProbability: number
   modelAttribution: string
+  confidenceLevel: 'critical' | 'high' | 'hybrid' | 'low' | 'human'
+  confidenceLabel: string
+  confidenceDesc: string
   phaseScore: number
   frequencyScore: number
   watermarkScore: number
