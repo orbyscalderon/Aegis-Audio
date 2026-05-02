@@ -388,6 +388,7 @@ export async function POST(request: Request) {
     const harmonicScore = s(4, 0.05, 0.95)
 
     // Compute overall AI probability — use real features when available
+    const overallScore = phaseScore * 0.3 + frequencyScore * 0.25 + watermarkScore * 0.2 + harmonicScore * 0.25
     let aiProbability: number
     if (hasRealFeatures) {
       // Use the real composite probability from audio analysis
@@ -398,7 +399,6 @@ export async function POST(request: Request) {
       else if (originCategory === 'daw') aiProbBase = s(601, 2, 25)
       else aiProbBase = s(602, 0, 12)
 
-      const overallScore = phaseScore * 0.3 + frequencyScore * 0.25 + watermarkScore * 0.2 + harmonicScore * 0.25
       aiProbability = Math.round(originCategory === 'ai'
         ? Math.max(aiProbBase, overallScore * 100)
         : originCategory === 'daw'
