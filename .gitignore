@@ -1,4 +1,4 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# Aegis Audio - Git Ignore
 
 # dependencies
 node_modules
@@ -23,32 +23,68 @@ node_modules
 # misc
 .DS_Store
 *.pem
+Thumbs.db
 
-# debug
+# debug logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+*.log
+dev.log
+dev.out.log
+server.log
 
-# env files (can opt-in for committing if needed)
-.env*
+# env files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 
 # vercel
 .vercel
-
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 local-*
+
+# Database
+db/*.db
+db/*.db-journal
+db/*.db-wal
+
+# Uploaded audio files
+uploads/
+
+# Training data & caches
+*.pyc
+__pycache__/
+
+# Skills directory (internal tooling)
+/skills/
+/.zscripts/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
 .claude
 .z-ai-config
-*.log
-dev.log
-dev.out.log
-test
-prompt
 
-server.log
-# Skills directory
-/skills/
+# Test / temporary
+test/
+prompt/
+tmp/
+temp/
+
+# Worklog (internal development tracking)
+worklog.md
+
+# Download artifacts
+/download/
