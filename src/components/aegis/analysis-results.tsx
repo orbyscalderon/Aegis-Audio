@@ -6,7 +6,7 @@ import {
   Waves, Fingerprint, BarChart3, Activity,
   ArrowLeft, Clock, FileAudio, Headphones,
   AlertTriangle, Eye, CheckCircle2, CircleSlash, Shuffle,
-  Layers, FileText, Link2, ScanSearch, Cpu
+  Layers, FileText, Link2, ScanSearch, Cpu, Sparkles
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -143,6 +143,12 @@ export function AnalysisResults() {
             <Badge className={`gap-1.5 px-3 py-1 text-sm border ${config.bgBadge}`}><ConfidenceIcon className="h-3.5 w-3.5" />{config.label}</Badge>
             <Badge variant="outline" className="border-border/50 text-muted-foreground">{new Date(analysisResult.timestamp).toLocaleString('es-DO')}</Badge>
             <Badge variant="outline" className="border-violet-500/20 text-violet-500">{analysisResult.modelAttribution} {analysisResult.modelVersion}</Badge>
+            {(analysisResult as Record<string, unknown>).trainingUsed && (
+              <Badge variant="outline" className="border-emerald-500/20 text-emerald-500 gap-1">
+                <Sparkles className="h-3 w-3" />
+                Modelo Entrenado
+              </Badge>
+            )}
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold">Resultados del Análisis</h2>
           <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground flex-wrap">

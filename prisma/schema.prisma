@@ -71,5 +71,16 @@ model AudioFile {
   category  String   // 'ai' or 'human'
   duration  Float?
   notes     String?
+  features  String?  // JSON: extracted audio features
+  filePath  String?  // path to saved file on disk
   createdAt DateTime @default(now())
+}
+
+model TrainingSession {
+  id          String   @id @default(cuid())
+  aiSamples   Int
+  humanSamples Int
+  accuracy    Float?
+  profileData String?  // JSON: reference profile
+  createdAt   DateTime @default(now())
 }

@@ -125,3 +125,43 @@ Stage Summary:
 - File listing shows metadata (name, size, format, date)
 - Delete with confirmation prevents accidental removal
 - Zero lint errors, all API endpoints tested and verified
+
+---
+Task ID: 6
+Agent: Main Architect
+Task: Implement training system - library files used to teach AI detection
+
+Work Log:
+- Updated Prisma schema: added `features` (JSON) and `filePath` to AudioFile model, created TrainingSession model
+- Created `src/lib/training-profile.ts` — Nearest-centroid classification engine:
+  - Builds reference profiles (mean/std) from labeled AI and Human samples
+  - Computes feature importance via inter-class separation (z-score distance)
+  - Self-test accuracy estimation on training data
+  - Blends trained probability with original analysis (weighted by sample count + accuracy)
+  - In-memory caching for fast classification
+- Updated `/api/files` POST to accept FormData (file binary + metadata + features):
+  - Saves actual audio files to `uploads/ai/` and `uploads/human/` directories
+  - Stores extracted audio features as JSON in database
+  - Clears training cache when new files added/deleted
+- Created `/api/train` endpoint:
+  - GET: Returns training status (sample counts, history, current profile)
+  - POST: Trains model on all library files with features, returns accuracy + feature importance
+- Updated `/api/analyze` to integrate training:
+  - Loads cached or DB-stored training profile
+  - Classifies new audio against AI and Human centroids
+  - Blends trained probability with original (more samples = more weight, max 85%)
+  - Returns `trainingUsed`, `trainedProbability`, `trainingAccuracy` in response
+- Updated `AudioLibrary` component:
+  - Sends files as FormData with client-side extracted features via Web Audio API
+  - Training panel with sample counts, accuracy display, and "Entrenar Modelo" button
+  - Feature importance visualization (AI vs Human mean comparison with separation scores)
+  - Training history tracking
+  - "Listo" badge on files with extracted features
+- Updated `AnalysisResults` to show "Modelo Entrenado" badge when training was used
+
+Stage Summary:
+- Complete training pipeline: Upload → Extract Features → Train → Classify with learned profiles
+- 7 most discriminative features tracked: energyConsistency, noiseFloorScore, dynamicRangeScore, stereoWidthScore, transientScore, clippingScore, spectralFlatnessEst
+- Self-test accuracy: 100% on current test data (2 AI + 1 Human samples)
+- Files stored on disk in categorized folders for potential future use with ML models
+- Zero lint errors, all CRUD + training operations verified via API testing

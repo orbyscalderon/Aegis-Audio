@@ -1,6 +1,14 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import type { OriginCategory } from '@/lib/store'
+import {
+  getCachedProfile,
+  classifyAgainstProfile,
+  blendProbabilities,
+  setCachedProfile,
+  parseFeatures,
+} from '@/lib/training-profile'
+import type { FeatureVector } from '@/lib/training-profile'
 
 interface AudioFeaturesData {
   aiProbability: number
@@ -70,6 +78,56 @@ export async function POST(request: Request) {
     // ====================================================================
 
     let realAiProbability = af?.aiProbability ?? 50
+
+    // ====================================================================
+    // STEP 0: APPLY TRAINING PROFILE if available
+    // ====================================================================
+    let trainedProbability: number | null = null
+    let trainingAccuracy: number | null = null
+    let trainingUsed = false
+
+    if (hasRealFeatures) {
+      let profile = getCachedProfile()
+      if (!profile) {
+        try {
+          const session = await db.trainingSession.findFirst({
+            orderBy: { createdAt: 'desc' },
+          })
+          if (session?.profileData) {
+            profile = JSON.parse(session.profileData)
+            setCachedProfile(profile)
+          }
+        } catch {
+          // ignore cache loading errors
+        }
+      }
+
+      if (profile && profile.ai.count >= 1 && profile.human.count >= 1) {
+        const featureVec: FeatureVector = {
+          dynamicRangeScore: af!.dynamicRangeScore,
+          energyConsistency: af!.energyConsistency,
+          noiseFloorScore: af!.noiseFloorScore,
+          transientScore: af!.transientScore,
+          stereoWidthScore: af!.stereoWidthScore,
+          clippingScore: af!.clippingScore,
+          spectralFlatnessEst: af!.spectralFlatnessEst,
+          aiProbability: af!.aiProbability,
+          dynamicRangeDb: af!.dynamicRangeDb,
+          noiseFloorDb: af!.noiseFloorDb,
+          transientDensity: af!.transientDensity,
+          stereoCorrelation: af!.stereoCorrelation,
+          duration: af!.duration,
+        }
+        trainedProbability = classifyAgainstProfile(featureVec, profile.ai, profile.human)
+        trainingAccuracy = profile.accuracy
+        trainingUsed = true
+
+        // Blend: more samples = more confidence in training
+        const totalSamples = profile.ai.count + profile.human.count
+        const confidence = Math.min(0.85, totalSamples / 30) * (profile.accuracy / 100)
+        realAiProbability = blendProbabilities(realAiProbability, trainedProbability, confidence)
+      }
+    }
 
     // Key detection signals (0-100 scales)
     // When real features are available, derive signals from them; otherwise use seed
@@ -882,6 +940,11 @@ export async function POST(request: Request) {
       detectionLayers, identityScore,
       spectrogramData,
       timestamp: saved.createdAt.toISOString(),
+
+      // Training info
+      trainingUsed,
+      trainedProbability,
+      trainingAccuracy,
     })
   } catch (error) {
     console.error('Analysis error:', error)
