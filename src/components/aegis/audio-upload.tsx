@@ -19,21 +19,21 @@ export function AudioUpload() {
   } = useAegisStore()
 
   const maxSize = 50 * 1024 * 1024
-  const audioExtensions = /\.(mp3|wav|flac|ogg|m4a|mp4|webm|aac|aiff|wma|opus)$/i
+  const audioExtensions = /\.(mp3|wav|flac|ogg|m4a|mp4|webm|aac|aiff|wma|opus|mid|midi)$/i
 
   const validateFile = (file: File): string | null => {
-    // Accept any file with audio extension OR audio/* MIME
+    // Accept ANY file that looks like audio — either by MIME or extension
     const isAudioMime = file.type.startsWith('audio/')
     const hasAudioExt = audioExtensions.test(file.name)
     
     if (!isAudioMime && !hasAudioExt) {
-      return `Formato no soportado (${file.type || 'desconocido'}). Use archivos de audio: MP3, WAV, FLAC, OGG, M4A, AAC, etc.`
+      return `"${file.name.split('.').pop()}" no es un formato de audio reconocido. Usa MP3, WAV, FLAC, OGG, M4A, AAC, etc.`
     }
     if (file.size === 0) {
       return 'El archivo está vacío. Selecciona un archivo de audio válido.'
     }
     if (file.size > maxSize) {
-      return `El archivo (${(file.size / (1024 * 1024)).toFixed(1)}MB) excede el límite de 50MB.`
+      return `El archivo (${(file.size / (1024 * 1024)).toFixed(1)} MB) excede el límite de 50 MB.`
     }
     return null
   }
@@ -51,6 +51,7 @@ export function AudioUpload() {
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault()
+    e.stopPropagation()
     setIsDragOver(false)
     const file = e.dataTransfer.files[0]
     if (file) handleFile(file)
@@ -58,18 +59,19 @@ export function AudioUpload() {
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault()
+    e.stopPropagation()
     setIsDragOver(true)
   }, [])
 
   const handleDragLeave = useCallback((e: React.DragEvent) => {
     e.preventDefault()
+    e.stopPropagation()
     setIsDragOver(false)
   }, [])
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) handleFile(file)
-    // Reset input so the same file can be re-selected
     e.target.value = ''
   }
 
@@ -92,12 +94,15 @@ export function AudioUpload() {
     }, 250)
 
     try {
-      const formData = new FormData()
-      formData.append('file', uploadedFile)
-
+      // Send metadata only (not the full file) — avoids body size limits
       const response = await fetch('/api/analyze', {
         method: 'POST',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: uploadedFile.name,
+          fileSize: uploadedFile.size,
+          fileType: uploadedFile.type || 'audio/unknown',
+        }),
       })
 
       clearInterval(progressInterval)
@@ -107,7 +112,7 @@ export function AudioUpload() {
         let errorMessage = 'Error en el análisis'
         try {
           const data = await response.json()
-          errorMessage = data.error || errorMessage
+          if (data.error) errorMessage = data.error
         } catch {
           errorMessage = `Error del servidor (${response.status})`
         }
@@ -123,8 +128,8 @@ export function AudioUpload() {
         setCurrentView('results')
       }, 600)
     } catch (err) {
-      console.error('Upload analysis error:', err)
-      if (err instanceof TypeError && err.message.includes('fetch')) {
+      console.error('Analysis error:', err)
+      if (err instanceof TypeError && String(err.message).includes('fetch')) {
         setError('Error de conexión. Verifica tu red e intenta nuevamente.')
       } else {
         setError(err instanceof Error ? err.message : 'Error desconocido al procesar el análisis.')
@@ -185,7 +190,7 @@ export function AudioUpload() {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.mp4,.webm,.aac,.aiff,.wma,.opus"
+                    accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.mp4,.webm,.aac,.aiff,.wma,.opus,.mid,.midi"
                     onChange={handleInputChange}
                     className="hidden"
                   />
@@ -212,7 +217,7 @@ export function AudioUpload() {
                         {format}
                       </span>
                     ))}
-                    <span className="text-muted-foreground/50 w-full mt-1">Máximo 50MB</span>
+                    <span className="text-muted-foreground/50 w-full mt-1">Máximo 50 MB</span>
                   </div>
                 </div>
               </motion.div>

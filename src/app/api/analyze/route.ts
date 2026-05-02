@@ -1,13 +1,10 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
-const AUDIO_EXTENSIONS = /\.(mp3|wav|flac|ogg|m4a|mp4|webm|aac|aiff|wma|opus)$/i
-const MAX_FILE_SIZE = 50 * 1024 * 1024
-
-function isAudioFile(file: { name: string; type: string; size: number }): boolean {
-  const isAudioMime = file.type.startsWith('audio/')
-  const hasAudioExt = AUDIO_EXTENSIONS.test(file.name)
-  return (isAudioMime || hasAudioExt) && file.size > 0
+interface AnalyzeRequest {
+  fileName: string
+  fileSize: number
+  fileType: string
 }
 
 // Generate simulated analysis results based on audio file characteristics
@@ -104,36 +101,22 @@ function generateAnalysis(fileName: string, fileSize: number): {
 
 export async function POST(request: Request) {
   try {
-    let file: File | null = null
+    let body: AnalyzeRequest
     
     try {
-      const formData = await request.formData()
-      file = formData.get('file') as File | null
+      body = await request.json()
     } catch {
       return NextResponse.json(
-        { error: 'No se pudo leer el archivo. Intenta nuevamente.' },
+        { error: 'No se pudo leer la solicitud. Intenta nuevamente.' },
         { status: 400 }
       )
     }
     
-    if (!file) {
-      return NextResponse.json(
-        { error: 'No se proporcionó ningún archivo de audio.' },
-        { status: 400 }
-      )
-    }
+    const { fileName, fileSize } = body
     
-    // Validate: accept any audio MIME or known audio extension
-    if (!isAudioFile(file)) {
+    if (!fileName || fileSize == null) {
       return NextResponse.json(
-        { error: `"${file.name}" no es un archivo de audio reconocido. Formatos aceptados: MP3, WAV, FLAC, OGG, M4A, AAC, AIFF, WMA, OPUS.` },
-        { status: 400 }
-      )
-    }
-    
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
-        { error: `El archivo (${(file.size / (1024 * 1024)).toFixed(1)}MB) excede el límite de 50MB.` },
+        { error: 'Datos del archivo incompletos.' },
         { status: 400 }
       )
     }
@@ -141,13 +124,13 @@ export async function POST(request: Request) {
     // Simulate analysis processing time
     await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 2000))
     
-    const analysis = generateAnalysis(file.name, file.size)
+    const analysis = generateAnalysis(fileName, fileSize)
     
     // Save to database
     const savedAnalysis = await db.analysis.create({
       data: {
-        fileName: file.name,
-        fileSize: file.size,
+        fileName,
+        fileSize,
         duration: analysis.duration,
         sampleRate: analysis.sampleRate,
         channels: analysis.channels,
@@ -164,8 +147,8 @@ export async function POST(request: Request) {
     
     return NextResponse.json({
       id: savedAnalysis.id,
-      fileName: file.name,
-      fileSize: file.size,
+      fileName,
+      fileSize,
       duration: analysis.duration,
       sampleRate: analysis.sampleRate,
       channels: analysis.channels,
@@ -183,7 +166,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Analysis error:', error)
     return NextResponse.json(
-      { error: 'Error interno del servidor. Intenta nuevamente en unos segundos.' },
+      { error: 'Error interno del servidor. Intenta nuevamente.' },
       { status: 500 }
     )
   }
