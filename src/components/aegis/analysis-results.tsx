@@ -14,11 +14,12 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { useAegisStore } from '@/lib/store'
 import { Spectrogram } from './spectrogram'
-import { CompositionTab } from './results/composition-tab'
 import { StemsTab } from './results/stems-tab'
 import { LyricsTab } from './results/lyrics-tab'
 import { ForensicsTab } from './results/forensics-tab'
 import { CertificateTab } from './results/certificate-tab'
+import { EngineTab } from './results/engine-tab'
+import { ReportTab } from './results/report-tab'
 
 const CONFIDENCE_CONFIG = {
   critical: { label: 'Certeza Total de IA', icon: CircleSlash, gradient: 'url(#criticalGradient)', bgBadge: 'bg-red-500/10 text-red-600 border-red-500/20', textColor: 'text-red-500', desc: 'Audio generado completamente por IA.', indicatorColor: 'bg-red-500' },
@@ -38,11 +39,13 @@ const getConfidence = (score: number): ConfidenceLevel => {
 }
 
 const TABS = [
-  { id: 'overview' as const, label: 'Overview', icon: BarChart3 },
-  { id: 'stems' as const, label: 'Stems', icon: Layers },
-  { id: 'lyrics' as const, label: 'Letra', icon: FileText },
-  { id: 'forensics' as const, label: 'Forense', icon: Fingerprint },
-  { id: 'certificate' as const, label: 'Certificado', icon: Link2 },
+  { id: 'overview', label: 'Overview', icon: BarChart3 },
+  { id: 'engine', label: 'Motor SIVIO', icon: Activity },
+  { id: 'stems', label: 'Stems', icon: Layers },
+  { id: 'lyrics', label: 'Letra', icon: FileText },
+  { id: 'forensics', label: 'Forense', icon: Fingerprint },
+  { id: 'report', label: 'Ficha Técnica', icon: FileText },
+  { id: 'certificate', label: 'Blockchain', icon: Link2 },
 ]
 
 function CircularProgress({ value, confidence }: { value: number, confidence: ConfidenceLevel }) {
@@ -217,9 +220,11 @@ export function AnalysisResults() {
             </motion.div>
           )}
 
+          {resultsTab === 'engine' && <EngineTab result={analysisResult} />}
           {resultsTab === 'stems' && <StemsTab result={analysisResult} />}
           {resultsTab === 'lyrics' && <LyricsTab result={analysisResult} />}
           {resultsTab === 'forensics' && <ForensicsTab result={analysisResult} />}
+          {resultsTab === 'report' && <ReportTab result={analysisResult} />}
           {resultsTab === 'certificate' && <CertificateTab result={analysisResult} />}
         </motion.div>
       </div>

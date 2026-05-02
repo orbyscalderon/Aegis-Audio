@@ -29,6 +29,14 @@ export interface BlockchainCert {
   verifyUrl: string
 }
 
+export interface DetectionLayer {
+  name: string
+  version: string
+  description: string
+  score: number
+  findings: string[]
+}
+
 export interface AnalysisResult {
   id: string
   fileName: string
@@ -83,6 +91,10 @@ export interface AnalysisResult {
   stemVerdict: string
   stems: StemResult[]
   
+  // SIVIO Multi-Range Engine
+  detectionLayers: DetectionLayer[]
+  identityScore: number
+  
   // Spectrogram
   spectrogramData: number[][]
   
@@ -95,13 +107,13 @@ interface AegisStore {
   analysisResult: AnalysisResult | null
   analysisHistory: AnalysisResult[]
   currentView: 'home' | 'results'
-  resultsTab: 'overview' | 'stems' | 'lyrics' | 'forensics' | 'certificate'
+  resultsTab: 'overview' | 'engine' | 'stems' | 'lyrics' | 'forensics' | 'report' | 'certificate'
   
   setUploadedFile: (file: File | null) => void
   setIsAnalyzing: (isAnalyzing: boolean) => void
   setAnalysisResult: (result: AnalysisResult | null) => void
   setCurrentView: (view: 'home' | 'results') => void
-  setResultsTab: (tab: AnalysisResult extends never ? string : 'overview' | 'stems' | 'lyrics' | 'forensics' | 'certificate') => void
+  setResultsTab: (tab: string) => void
   addToHistory: (result: AnalysisResult) => void
   clearHistory: () => void
   resetAnalysis: () => void

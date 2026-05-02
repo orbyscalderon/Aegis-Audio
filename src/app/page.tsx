@@ -8,6 +8,7 @@ import { Features } from '@/components/aegis/features'
 import { HowItWorks } from '@/components/aegis/how-it-works'
 import { AudioUpload } from '@/components/aegis/audio-upload'
 import { AnalysisResults } from '@/components/aegis/analysis-results'
+import { ApplicationAreas } from '@/components/aegis/application-areas'
 import { Pricing } from '@/components/aegis/pricing'
 import { Footer } from '@/components/aegis/footer'
 
@@ -42,6 +43,7 @@ export default function Home() {
               <Hero />
               <Features />
               <HowItWorks />
+              <ApplicationAreas />
               <AudioUpload />
               <Pricing />
             </motion.div>
