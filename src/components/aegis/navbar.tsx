@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Shield, Menu, X, ChevronRight } from 'lucide-react'
+import { Shield, Menu, X, ChevronRight, FolderOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAegisStore } from '@/lib/store'
 
@@ -10,7 +10,7 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { currentView, setCurrentView, resetAnalysis } = useAegisStore()
 
-  const handleNavClick = (view: 'home' | 'results') => {
+  const handleNavClick = (view: 'home' | 'results' | 'library') => {
     if (view === 'home') resetAnalysis()
     setCurrentView(view)
     setMobileOpen(false)
@@ -58,6 +58,16 @@ export function Navbar() {
             className="px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-accent"
           >
             Cómo Funciona
+          </button>
+          <button
+            onClick={() => handleNavClick('library')}
+            className={`px-3 py-2 text-sm font-medium transition-colors rounded-md hover:bg-accent ${
+              currentView === 'library'
+                ? 'text-emerald-600 hover:text-emerald-500'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Biblioteca
           </button>
           <button
             onClick={() => scrollToSection('pricing')}
@@ -114,6 +124,16 @@ export function Navbar() {
             className="md:hidden border-t border-border/40 bg-background/95 backdrop-blur-xl overflow-hidden"
           >
             <div className="px-4 py-4 space-y-1">
+              <button
+                onClick={() => handleNavClick('library')}
+                className={`block w-full text-left px-3 py-2.5 text-sm font-medium hover:bg-accent rounded-md transition-colors ${
+                  currentView === 'library'
+                    ? 'text-emerald-600'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Biblioteca
+              </button>
               {['features', 'how-it-works', 'pricing'].map((section) => (
                 <button
                   key={section}

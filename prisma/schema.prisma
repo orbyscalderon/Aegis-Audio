@@ -62,3 +62,14 @@ model Analysis {
   // Metadata
   createdAt DateTime @default(now())
 }
+
+model AudioFile {
+  id        String   @id @default(cuid())
+  fileName  String
+  fileSize  Int
+  fileType  String?
+  category  String   // 'ai' or 'human'
+  duration  Float?
+  notes     String?
+  createdAt DateTime @default(now())
+}

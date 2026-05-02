@@ -96,3 +96,32 @@ Stage Summary:
 - Human audio correctly detected via: natural dynamic range, clean noise floor, real transients, natural stereo
 - DAW-produced audio detected via: moderate dynamic range, clean harmonics, professional noise floor
 - Zero lint errors, successful compilation and API responses
+
+---
+Task ID: 5
+Agent: Main Architect
+Task: Create two-folder audio library (AI / Human) for organizing uploaded files
+
+Work Log:
+- Updated Prisma schema with new `AudioFile` model (id, fileName, fileSize, fileType, category, duration, notes, createdAt)
+- Pushed schema to SQLite database and regenerated Prisma client
+- Created `/api/files` API route with GET (list by category), POST (add file), DELETE (remove file) endpoints
+- Built `AudioLibrary` component (`src/components/aegis/audio-library.tsx`) with:
+  - Two folder tabs: "Audio IA" (violet theme, Bot icon) and "Audio Humano" (amber theme, User icon)
+  - Drag-and-drop upload zone with category-aware styling
+  - File list with name, size, format badge, date
+  - Delete with confirmation (Yes/No)
+  - Empty state with themed icons
+  - Refresh button and file count badges
+- Updated Zustand store to support `'library'` as a `currentView` option
+- Updated Navbar with "Biblioteca" link (desktop and mobile)
+- Updated `page.tsx` to render `AudioLibrary` component when `currentView === 'library'`
+- Verified all CRUD operations work correctly via curl testing
+
+Stage Summary:
+- Two-folder audio library fully functional: Audio IA and Audio Humano
+- Users can upload audio files to either folder via drag-and-drop or click
+- Files are persisted in SQLite database with category tagging
+- File listing shows metadata (name, size, format, date)
+- Delete with confirmation prevents accidental removal
+- Zero lint errors, all API endpoints tested and verified

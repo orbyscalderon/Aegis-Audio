@@ -266,13 +266,13 @@ interface AegisStore {
   isAnalyzing: boolean
   analysisResult: AnalysisResult | null
   analysisHistory: AnalysisResult[]
-  currentView: 'home' | 'results'
+  currentView: 'home' | 'results' | 'library'
   resultsTab: string
 
   setUploadedFile: (file: File | null) => void
   setIsAnalyzing: (isAnalyzing: boolean) => void
   setAnalysisResult: (result: AnalysisResult | null) => void
-  setCurrentView: (view: 'home' | 'results') => void
+  setCurrentView: (view: 'home' | 'results' | 'library') => void
   setResultsTab: (tab: string) => void
   addToHistory: (result: AnalysisResult) => void
   clearHistory: () => void
@@ -300,7 +300,6 @@ export const useAegisStore = create<AegisStore>((set) => ({
     uploadedFile: null,
     analysisResult: null,
     isAnalyzing: false,
-    currentView: 'home',
     resultsTab: 'overview',
   }),
 }))

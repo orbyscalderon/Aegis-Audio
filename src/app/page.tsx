@@ -8,6 +8,7 @@ import { Features } from '@/components/aegis/features'
 import { HowItWorks } from '@/components/aegis/how-it-works'
 import { AudioUpload } from '@/components/aegis/audio-upload'
 import { AnalysisResults } from '@/components/aegis/analysis-results'
+import { AudioLibrary } from '@/components/aegis/audio-library'
 import { ApplicationAreas } from '@/components/aegis/application-areas'
 import { Pricing } from '@/components/aegis/pricing'
 import { Footer } from '@/components/aegis/footer'
@@ -31,6 +32,16 @@ export default function Home() {
               className="pt-16"
             >
               <AnalysisResults />
+            </motion.div>
+          ) : currentView === 'library' ? (
+            <motion.div
+              key="library"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <AudioLibrary />
             </motion.div>
           ) : (
             <motion.div
