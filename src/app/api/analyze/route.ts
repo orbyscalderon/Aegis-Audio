@@ -1,6 +1,15 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
+const AUDIO_EXTENSIONS = /\.(mp3|wav|flac|ogg|m4a|mp4|webm|aac|aiff|wma|opus)$/i
+const MAX_FILE_SIZE = 50 * 1024 * 1024
+
+function isAudioFile(file: { name: string; type: string; size: number }): boolean {
+  const isAudioMime = file.type.startsWith('audio/')
+  const hasAudioExt = AUDIO_EXTENSIONS.test(file.name)
+  return (isAudioMime || hasAudioExt) && file.size > 0
+}
+
 // Generate simulated analysis results based on audio file characteristics
 function generateAnalysis(fileName: string, fileSize: number): {
   aiProbability: number
@@ -17,13 +26,13 @@ function generateAnalysis(fileName: string, fileSize: number): {
   channels: number
 } {
   // Use file characteristics to create deterministic but varied results
-  const seed = fileName.length + fileSize
+  const seed = fileName.length + fileSize + fileName.charCodeAt(0)
   const pseudoRandom = (min: number, max: number, offset: number = 0) => {
     const x = Math.sin(seed + offset) * 10000
     return min + (x - Math.floor(x)) * (max - min)
   }
   
-  // Generate spectrogram data (simplified frequency bins x time steps)
+  // Generate spectrogram data (frequency bins x time steps)
   const spectrogramData: number[][] = []
   const freqBins = 64
   const timeSteps = 128
@@ -34,10 +43,10 @@ function generateAnalysis(fileName: string, fileSize: number): {
       const normalizedF = f / freqBins
       const normalizedT = t / timeSteps
       
-      // Base energy curve
+      // Base energy curve (higher at low frequencies, decreasing)
       let energy = Math.exp(-normalizedF * 2) * (0.5 + 0.5 * Math.sin(normalizedT * Math.PI * 4))
       
-      // Add AI artifacts at high frequencies (16k+ equivalent zone)
+      // Add AI artifacts at high frequencies (16k+ equivalent zone: normalizedF > 0.7)
       if (normalizedF > 0.7) {
         energy += pseudoRandom(0.1, 0.4, t * freqBins + f) * (normalizedF - 0.7) * 3.33
       }
@@ -95,35 +104,42 @@ function generateAnalysis(fileName: string, fileSize: number): {
 
 export async function POST(request: Request) {
   try {
-    const formData = await request.formData()
-    const file = formData.get('file') as File
+    let file: File | null = null
+    
+    try {
+      const formData = await request.formData()
+      file = formData.get('file') as File | null
+    } catch {
+      return NextResponse.json(
+        { error: 'No se pudo leer el archivo. Intenta nuevamente.' },
+        { status: 400 }
+      )
+    }
     
     if (!file) {
       return NextResponse.json(
-        { error: 'No se proporcionó ningún archivo de audio' },
+        { error: 'No se proporcionó ningún archivo de audio.' },
         { status: 400 }
       )
     }
     
-    // Validate file type
-    const allowedTypes = ['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/ogg', 'audio/flac', 'audio/webm', 'audio/x-wav']
-    if (!allowedTypes.includes(file.type) && !file.name.match(/\.(mp3|wav|mp4|m4a|ogg|flac|webm)$/i)) {
+    // Validate: accept any audio MIME or known audio extension
+    if (!isAudioFile(file)) {
       return NextResponse.json(
-        { error: 'Formato de archivo no soportado. Use MP3, WAV, FLAC, OGG o M4A.' },
+        { error: `"${file.name}" no es un archivo de audio reconocido. Formatos aceptados: MP3, WAV, FLAC, OGG, M4A, AAC, AIFF, WMA, OPUS.` },
         { status: 400 }
       )
     }
     
-    // Validate file size (max 50MB)
-    if (file.size > 50 * 1024 * 1024) {
+    if (file.size > MAX_FILE_SIZE) {
       return NextResponse.json(
-        { error: 'El archivo excede el límite de 50MB' },
+        { error: `El archivo (${(file.size / (1024 * 1024)).toFixed(1)}MB) excede el límite de 50MB.` },
         { status: 400 }
       )
     }
     
     // Simulate analysis processing time
-    await new Promise(resolve => setTimeout(resolve, 2500 + Math.random() * 1500))
+    await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 2000))
     
     const analysis = generateAnalysis(file.name, file.size)
     
@@ -150,13 +166,24 @@ export async function POST(request: Request) {
       id: savedAnalysis.id,
       fileName: file.name,
       fileSize: file.size,
-      ...analysis,
+      duration: analysis.duration,
+      sampleRate: analysis.sampleRate,
+      channels: analysis.channels,
+      aiProbability: analysis.aiProbability,
+      humanProbability: analysis.humanProbability,
+      modelAttribution: analysis.modelAttribution,
+      phaseScore: analysis.phaseScore,
+      frequencyScore: analysis.frequencyScore,
+      watermarkScore: analysis.watermarkScore,
+      harmonicScore: analysis.harmonicScore,
+      overallScore: analysis.overallScore,
+      spectrogramData: analysis.spectrogramData,
       timestamp: savedAnalysis.createdAt.toISOString(),
     })
   } catch (error) {
     console.error('Analysis error:', error)
     return NextResponse.json(
-      { error: 'Error al procesar el análisis. Intente nuevamente.' },
+      { error: 'Error interno del servidor. Intenta nuevamente en unos segundos.' },
       { status: 500 }
     )
   }
@@ -172,7 +199,7 @@ export async function GET() {
   } catch (error) {
     console.error('Fetch history error:', error)
     return NextResponse.json(
-      { error: 'Error al obtener el historial' },
+      { error: 'Error al obtener el historial.' },
       { status: 500 }
     )
   }

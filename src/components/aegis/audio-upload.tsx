@@ -12,23 +12,35 @@ export function AudioUpload() {
   const [progress, setProgress] = useState(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
   
-  const { uploadedFile, setUploadedFile, setIsAnalyzing, setAnalysisResult, setCurrentView, addToHistory } = useAegisStore()
+  const {
+    uploadedFile, isAnalyzing,
+    setUploadedFile, setIsAnalyzing, setAnalysisResult,
+    setCurrentView, addToHistory,
+  } = useAegisStore()
 
-  const allowedTypes = ['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/ogg', 'audio/flac', 'audio/webm', 'audio/x-wav']
   const maxSize = 50 * 1024 * 1024
+  const audioExtensions = /\.(mp3|wav|flac|ogg|m4a|mp4|webm|aac|aiff|wma|opus)$/i
 
   const validateFile = (file: File): string | null => {
-    if (!allowedTypes.includes(file.type) && !file.name.match(/\.(mp3|wav|mp4|m4a|ogg|flac|webm)$/i)) {
-      return 'Formato no soportado. Use MP3, WAV, FLAC, OGG o M4A.'
+    // Accept any file with audio extension OR audio/* MIME
+    const isAudioMime = file.type.startsWith('audio/')
+    const hasAudioExt = audioExtensions.test(file.name)
+    
+    if (!isAudioMime && !hasAudioExt) {
+      return `Formato no soportado (${file.type || 'desconocido'}). Use archivos de audio: MP3, WAV, FLAC, OGG, M4A, AAC, etc.`
+    }
+    if (file.size === 0) {
+      return 'El archivo está vacío. Selecciona un archivo de audio válido.'
     }
     if (file.size > maxSize) {
-      return 'El archivo excede el límite de 50MB.'
+      return `El archivo (${(file.size / (1024 * 1024)).toFixed(1)}MB) excede el límite de 50MB.`
     }
     return null
   }
 
   const handleFile = (file: File) => {
     setError(null)
+    setProgress(0)
     const validationError = validateFile(file)
     if (validationError) {
       setError(validationError)
@@ -57,9 +69,12 @@ export function AudioUpload() {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) handleFile(file)
+    // Reset input so the same file can be re-selected
+    e.target.value = ''
   }
 
   const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   }
@@ -73,8 +88,8 @@ export function AudioUpload() {
 
     // Simulate progress
     const progressInterval = setInterval(() => {
-      setProgress(prev => Math.min(prev + Math.random() * 15, 90))
-    }, 300)
+      setProgress(prev => Math.min(prev + Math.random() * 12 + 3, 90))
+    }, 250)
 
     try {
       const formData = new FormData()
@@ -89,8 +104,14 @@ export function AudioUpload() {
       setProgress(100)
 
       if (!response.ok) {
-        const data = await response.json()
-        throw new Error(data.error || 'Error en el análisis')
+        let errorMessage = 'Error en el análisis'
+        try {
+          const data = await response.json()
+          errorMessage = data.error || errorMessage
+        } catch {
+          errorMessage = `Error del servidor (${response.status})`
+        }
+        throw new Error(errorMessage)
       }
 
       const result: AnalysisResult = await response.json()
@@ -100,9 +121,14 @@ export function AudioUpload() {
       
       setTimeout(() => {
         setCurrentView('results')
-      }, 500)
+      }, 600)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido')
+      console.error('Upload analysis error:', err)
+      if (err instanceof TypeError && err.message.includes('fetch')) {
+        setError('Error de conexión. Verifica tu red e intenta nuevamente.')
+      } else {
+        setError(err instanceof Error ? err.message : 'Error desconocido al procesar el análisis.')
+      }
     } finally {
       setIsAnalyzing(false)
       setProgress(0)
@@ -126,7 +152,7 @@ export function AudioUpload() {
             </span>
           </h2>
           <p className="text-muted-foreground">
-            Sube un archivo de audio y nuestro motor de IA analizará su autenticidad.
+            Sube cualquier archivo de audio y nuestro motor de IA analizará su autenticidad.
           </p>
         </motion.div>
 
@@ -159,7 +185,7 @@ export function AudioUpload() {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".mp3,.wav,.flac,.ogg,.m4a,.mp4,.webm"
+                    accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a,.mp4,.webm,.aac,.aiff,.wma,.opus"
                     onChange={handleInputChange}
                     className="hidden"
                   />
@@ -177,8 +203,8 @@ export function AudioUpload() {
                   <p className="text-sm text-muted-foreground mb-4">
                     o haz clic para seleccionar
                   </p>
-                  <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
-                    {['MP3', 'WAV', 'FLAC', 'OGG', 'M4A'].map((format) => (
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+                    {['MP3', 'WAV', 'FLAC', 'OGG', 'M4A', 'AAC', 'AIFF', 'WMA', 'OPUS'].map((format) => (
                       <span
                         key={format}
                         className="rounded-md bg-muted px-2.5 py-1 font-medium text-muted-foreground"
@@ -186,8 +212,7 @@ export function AudioUpload() {
                         {format}
                       </span>
                     ))}
-                    <span className="text-muted-foreground/50">·</span>
-                    <span>Máx 50MB</span>
+                    <span className="text-muted-foreground/50 w-full mt-1">Máximo 50MB</span>
                   </div>
                 </div>
               </motion.div>
@@ -200,12 +225,12 @@ export function AudioUpload() {
                 className="rounded-2xl border border-border/60 bg-card p-6"
               >
                 <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/10 to-teal-500/10 border border-emerald-500/20">
+                  <div className="flex items-center gap-4 min-w-0 flex-1">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/10 to-teal-500/10 border border-emerald-500/20">
                       <FileAudio className="h-6 w-6 text-emerald-600" />
                     </div>
-                    <div>
-                      <p className="font-semibold text-foreground text-sm truncate max-w-[200px] sm:max-w-xs">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-foreground text-sm truncate">
                         {uploadedFile.name}
                       </p>
                       <p className="text-xs text-muted-foreground">
@@ -214,9 +239,9 @@ export function AudioUpload() {
                     </div>
                   </div>
                   <button
-                    onClick={() => { setUploadedFile(null); setError(null) }}
-                    className="p-2 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
-                    disabled={useAegisStore.getState().isAnalyzing}
+                    onClick={(e) => { e.stopPropagation(); setUploadedFile(null); setError(null) }}
+                    className="p-2 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors shrink-0 ml-2"
+                    disabled={isAnalyzing}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -224,12 +249,12 @@ export function AudioUpload() {
 
                 {/* Progress Bar */}
                 <AnimatePresence>
-                  {useAegisStore.getState().isAnalyzing && (
+                  {isAnalyzing && (
                     <motion.div
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
-                      className="mb-6"
+                      className="mb-6 overflow-hidden"
                     >
                       <div className="flex items-center justify-between text-sm mb-2">
                         <span className="text-muted-foreground flex items-center gap-2">
@@ -241,14 +266,26 @@ export function AudioUpload() {
                       <div className="h-2 rounded-full bg-muted overflow-hidden">
                         <motion.div
                           className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500"
-                          style={{ width: `${progress}%` }}
+                          initial={{ width: 0 }}
+                          animate={{ width: `${progress}%` }}
                           transition={{ duration: 0.3 }}
                         />
                       </div>
                       <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                        {['Extrayendo espectrograma...', 'Analizando fase...', 'Buscando aliasing...', 'Detectando marcas de agua...'].map((step, i) => (
+                        {[
+                          'Extrayendo espectrograma...',
+                          'Analizando fase...',
+                          'Buscando aliasing...',
+                          'Detectando marcas de agua...',
+                        ].map((step, i) => (
                           <div key={i} className="flex items-center gap-1.5">
-                            <div className={`h-1.5 w-1.5 rounded-full ${progress > (i + 1) * 22 ? 'bg-emerald-500' : progress > i * 22 ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground/30'}`} />
+                            <div className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
+                              progress > (i + 1) * 22
+                                ? 'bg-emerald-500'
+                                : progress > i * 22
+                                  ? 'bg-emerald-500 animate-pulse'
+                                  : 'bg-muted-foreground/30'
+                            }`} />
                             {step}
                           </div>
                         ))}
@@ -260,24 +297,19 @@ export function AudioUpload() {
                 {/* Analyze Button */}
                 <Button
                   onClick={analyzeAudio}
-                  disabled={useAegisStore.getState().isAnalyzing}
+                  disabled={isAnalyzing}
                   className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-600/20 h-11"
                 >
-                  {useAegisStore.getState().isAnalyzing ? (
+                  {isAnalyzing ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Analizando...
+                      Analizando... {Math.round(progress)}%
                     </>
                   ) : (
                     <>
-                      <motion.div
-                        animate={{ rotate: [0, 360] }}
-                        transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
-                      >
-                        <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-                        </svg>
-                      </motion.div>
+                      <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+                      </svg>
                       Iniciar Análisis
                     </>
                   )}
@@ -296,7 +328,7 @@ export function AudioUpload() {
                 className="mt-4 flex items-center gap-2 rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" />
-                {error}
+                <span>{error}</span>
               </motion.div>
             )}
           </AnimatePresence>
