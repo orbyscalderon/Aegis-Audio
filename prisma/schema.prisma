@@ -27,13 +27,37 @@ model Analysis {
   aiProbability   Float
   humanProbability Float
   modelAttribution String?
+  modelVersion    String?
   
-  // Detailed scores
+  // Core scores
   phaseScore      Float?
   frequencyScore  Float?
   watermarkScore  Float?
   harmonicScore   Float?
   overallScore    Float?
+  
+  // Advanced: Timbre Fatigue & Composition Logic
+  timbreFatigueScore  Float?
+  variationScore      Float?
+  driftScore          Float?
+  
+  // Advanced: Stem Analysis
+  voiceAiScore       Float?
+  instrumentalAiScore Float?
+  stemVerdict         String?
+  
+  // Advanced: Lyric Analysis
+  lyricPredictability Float?
+  lyricHallucination  Float?
+  lyricVerdict        String?
+  
+  // Advanced: Blockchain
+  certHash            String?
+  
+  // Confidence
+  confidenceLevel String?
+  confidenceLabel String?
+  confidenceDesc  String?
   
   // Metadata
   createdAt DateTime @default(now())
