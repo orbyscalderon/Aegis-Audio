@@ -6,7 +6,7 @@ import {
   Waves, Fingerprint, BarChart3, Activity,
   ArrowLeft, Clock, FileAudio, Headphones,
   AlertTriangle, Eye, CheckCircle2, CircleSlash, Shuffle,
-  Layers, FileText, Link2, ScanSearch
+  Layers, FileText, Link2, ScanSearch, Cpu
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -20,6 +20,7 @@ import { ForensicsTab } from './results/forensics-tab'
 import { CertificateTab } from './results/certificate-tab'
 import { EngineTab } from './results/engine-tab'
 import { ReportTab } from './results/report-tab'
+import { DawTab } from './results/daw-tab'
 
 const CONFIDENCE_CONFIG = {
   critical: { label: 'Certeza Total de IA', icon: CircleSlash, gradient: 'url(#criticalGradient)', bgBadge: 'bg-red-500/10 text-red-600 border-red-500/20', textColor: 'text-red-500', desc: 'Audio generado completamente por IA.', indicatorColor: 'bg-red-500' },
@@ -44,6 +45,7 @@ const TABS = [
   { id: 'stems', label: 'Stems', icon: Layers },
   { id: 'lyrics', label: 'Letra', icon: FileText },
   { id: 'forensics', label: 'Forense', icon: Fingerprint },
+  { id: 'daw', label: 'DAW vs IA', icon: Cpu },
   { id: 'report', label: 'Ficha Técnica', icon: FileText },
   { id: 'certificate', label: 'Blockchain', icon: Link2 },
 ]
@@ -108,7 +110,35 @@ export function AnalysisResults() {
 
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
-          <div className="flex items-center gap-3 mb-2 flex-wrap">
+          <div className="flex items-center gap-3 mb-3 flex-wrap">
+            {/* Origin Category — 3-Tier Classification */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className={`inline-flex items-center gap-3 px-5 py-3 rounded-2xl border-2 ${
+                analysisResult.originCategory === 'ai'
+                  ? 'border-red-500/30 bg-red-500/5'
+                  : analysisResult.originCategory === 'daw'
+                    ? 'border-blue-500/30 bg-blue-500/5'
+                    : 'border-emerald-500/30 bg-emerald-500/5'
+              }`}
+            >
+              <span className="text-2xl">{analysisResult.originEmoji}</span>
+              <div>
+                <p className={`text-sm font-bold ${
+                  analysisResult.originCategory === 'ai'
+                    ? 'text-red-500'
+                    : analysisResult.originCategory === 'daw'
+                      ? 'text-blue-500'
+                      : 'text-emerald-500'
+                }`}>
+                  {analysisResult.originLabel}
+                </p>
+                <p className="text-[10px] text-muted-foreground leading-relaxed max-w-md">
+                  {analysisResult.originDesc}
+                </p>
+              </div>
+            </motion.div>
             <Badge className={`gap-1.5 px-3 py-1 text-sm border ${config.bgBadge}`}><ConfidenceIcon className="h-3.5 w-3.5" />{config.label}</Badge>
             <Badge variant="outline" className="border-border/50 text-muted-foreground">{new Date(analysisResult.timestamp).toLocaleString('es-DO')}</Badge>
             <Badge variant="outline" className="border-violet-500/20 text-violet-500">{analysisResult.modelAttribution} {analysisResult.modelVersion}</Badge>
@@ -147,11 +177,42 @@ export function AnalysisResults() {
               <Card className="lg:col-span-1">
                 <CardContent className="flex flex-col items-center p-6">
                   <CircularProgress value={analysisResult.aiProbability} confidence={confidence} />
-                  <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, duration: 0.4 }} className={`mt-4 flex items-center gap-2 rounded-full px-4 py-2 border ${config.bgBadge}`}>
+                  {/* Origin Badge */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.6, duration: 0.4 }}
+                    className="mt-4 flex items-center gap-2 rounded-full px-4 py-2 border"
+                    style={{
+                      borderColor: analysisResult.originCategory === 'ai'
+                        ? 'rgba(239, 68, 68, 0.2)'
+                        : analysisResult.originCategory === 'daw'
+                          ? 'rgba(59, 130, 246, 0.2)'
+                          : 'rgba(16, 185, 129, 0.2)',
+                      backgroundColor: analysisResult.originCategory === 'ai'
+                        ? 'rgba(239, 68, 68, 0.05)'
+                        : analysisResult.originCategory === 'daw'
+                          ? 'rgba(59, 130, 246, 0.05)'
+                          : 'rgba(16, 185, 129, 0.05)',
+                    }}
+                  >
+                    <span className="text-sm">{analysisResult.originEmoji}</span>
+                    <span className={`text-sm font-semibold ${
+                      analysisResult.originCategory === 'ai'
+                        ? 'text-red-500'
+                        : analysisResult.originCategory === 'daw'
+                          ? 'text-blue-500'
+                          : 'text-emerald-500'
+                    }`}>
+                      {analysisResult.originLabel}
+                    </span>
+                  </motion.div>
+                  {/* Confidence Badge */}
+                  <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, duration: 0.4 }} className={`mt-2 flex items-center gap-2 rounded-full px-4 py-2 border ${config.bgBadge}`}>
                     <ConfidenceIcon className="h-4 w-4" />
                     <span className={`text-sm font-semibold ${config.textColor}`}>{config.label}</span>
                   </motion.div>
-                  <div className="mt-4 w-full text-center text-xs text-muted-foreground">{analysisResult.confidenceDesc}</div>
+                  <div className="mt-3 w-full text-center text-xs text-muted-foreground">{analysisResult.originDesc}</div>
                   <Separator className="my-5" />
                   <div className="w-full text-center mb-4">
                     <p className="text-xs text-muted-foreground mb-2">Atribución</p>
@@ -169,6 +230,7 @@ export function AnalysisResults() {
                       { id: 'stems' as const, label: 'Separación de Stems', score: analysisResult.instrumentalAiScore, icon: Layers },
                       { id: 'lyrics' as const, label: 'Análisis de Letra', score: analysisResult.lyricPredictability, icon: FileText },
                       { id: 'forensics' as const, label: 'Huella del Modelo', score: analysisResult.modelFingerprint.confidence, icon: ScanSearch },
+                      { id: 'daw' as const, label: 'DAW vs IA', score: analysisResult.dawProduction.detected ? analysisResult.dawProduction.confidence : (100 - analysisResult.noiseFloorLevel), icon: Cpu },
                     ].map((m) => (
                       <button key={m.id} onClick={() => setResultsTab(m.id)} className="w-full flex items-center justify-between p-2.5 rounded-lg hover:bg-accent transition-colors text-left">
                         <div className="flex items-center gap-2"><m.icon className="h-4 w-4 text-muted-foreground" /><span className="text-xs font-medium">{m.label}</span></div>
@@ -224,6 +286,7 @@ export function AnalysisResults() {
           {resultsTab === 'stems' && <StemsTab result={analysisResult} />}
           {resultsTab === 'lyrics' && <LyricsTab result={analysisResult} />}
           {resultsTab === 'forensics' && <ForensicsTab result={analysisResult} />}
+          {resultsTab === 'daw' && <DawTab result={analysisResult} />}
           {resultsTab === 'report' && <ReportTab result={analysisResult} />}
           {resultsTab === 'certificate' && <CertificateTab result={analysisResult} />}
         </motion.div>
