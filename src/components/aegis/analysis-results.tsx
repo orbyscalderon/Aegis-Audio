@@ -21,6 +21,7 @@ import { CertificateTab } from './results/certificate-tab'
 import { EngineTab } from './results/engine-tab'
 import { ReportTab } from './results/report-tab'
 import { DawTab } from './results/daw-tab'
+import { MdisTab } from './results/mdis-tab'
 
 const CONFIDENCE_CONFIG = {
   critical: { label: 'Certeza Total de IA', icon: CircleSlash, gradient: 'url(#criticalGradient)', bgBadge: 'bg-red-500/10 text-red-600 border-red-500/20', textColor: 'text-red-500', desc: 'Audio generado completamente por IA.', indicatorColor: 'bg-red-500' },

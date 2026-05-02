@@ -38,21 +38,21 @@ export interface DetectionLayer {
 }
 
 export interface FXChainAnalysis {
-  reverbLinearity: number      // 0-100: how logarithmic the reverb tail is (high = DAW plugin)
-  reverbMicroCuts: number       // 0-100: micro-cuts in reverb tail (high = AI)
-  compressionNaturalness: number // 0-100: natural vs AI compression
-  delayConsistency: number      // 0-100: delay effect consistency
-  stereoWidth: number           // 0-100: stereo imaging quality
+  reverbLinearity: number
+  reverbMicroCuts: number
+  compressionNaturalness: number
+  delayConsistency: number
+  stereoWidth: number
   findings: string[]
   verdict: string
 }
 
 export interface BiologicalTraces {
-  formantPresence: number       // 0-100: throat/vocal tract formant detection
-  breathPattern: number         // 0-100: breathing between phrases
-  vibratoModulation: number     // 0-100: muscular vibrato vs constant synthetic
-  resonanceHarmonics: number    // 0-100: sympathetic resonance (room/body)
-  vocalFatigue: number          // 0-100: biological fatigue over time
+  formantPresence: number
+  breathPattern: number
+  vibratoModulation: number
+  resonanceHarmonics: number
+  vocalFatigue: number
   findings: string[]
   verdict: string
 }
@@ -60,17 +60,107 @@ export interface BiologicalTraces {
 export interface DAWProduction {
   detected: boolean
   confidence: number
-  tools: string[]               // detected plugins/tools
-  masterQuality: string         // 'Professional' | 'Semi-Pro' | 'Basic' | 'AI Master'
-  workstation: string           // likely DAW
+  tools: string[]
+  masterQuality: string
+  workstation: string
+  workstationVersion: string   // e.g. "FL Studio 21"
   notes: string
 }
 
 export interface PhaseCoherenceData {
-  kickBassSeparation: number    // 0-100: how separated kick and bass are
-  phaseConsistency: number      // 0-100: overall phase coherence across tracks
-  frequencyOverlap: number      // 0-100: frequency overlap between elements
-  stereoField: number           // 0-100: stereo imaging coherence
+  kickBassSeparation: number
+  phaseConsistency: number
+  frequencyOverlap: number
+  stereoField: number
+  phaseCorrelation: number      // 0-100: phase correlation score
+  sourceSeparability: number    // 0-100: how separable via Spleeter (high = DAW)
+  findings: string[]
+  verdict: string
+}
+
+// ==================== MDIS 4-DIMENSION TYPES ====================
+
+export interface SynthesisDimension {
+  label: string                  // 'Huella Neuronal' | 'Huella Algorítmica' | 'Huella Biológica'
+  type: 'neural' | 'algorithmic' | 'biological'
+  score: number                  // 0-100 confidence
+  diffusionNoiseResidue: number  // neural noise trace
+  oscillatorPurity: number       // mathematical purity of harmonics
+  naturalChaos: number           // complexity of physical sound
+  harmonicNoiseRatio: number     // Signal-to-Noise Harmonic Ratio (SNHR)
+  transientClarity: number       // 0-100: attack definition
+  stereoCollapse: number         // 0-100: stereo image collapse (high = AI)
+  structureType: string          // 'Bloques definidos' | 'Transiciones tipo morphing'
+  findings: string[]
+  verdict: string
+}
+
+export interface AudioEngineDimension {
+  detectedEngine: string         // 'FL Studio' | 'Ableton Live' | 'Logic Pro' | 'Cubase' | 'Ninguno detectado' | 'N/A (IA)'
+  engineVersion: string          // e.g. 'FL Studio 21', 'Ableton Live 12'
+  confidence: number             // 0-100
+  summingPattern: string         // description of summing algorithm
+  ditheringPattern: string       // 64-bit / 32-bit float / aggressive
+  quantizationBits: string       // '24 bits' | '32 bits float' | '16 bits (IA compression)'
+  warpingArtifacts: string       // 'Ninguno' | 'Beats mode detectado' etc.
+  swingCurve: string             // description
+  findings: string[]
+  verdict: string
+}
+
+export interface VSTPluginSignature {
+  name: string
+  category: 'tuning' | 'synth' | 'analog_emulation' | 'dynamics' | 'reverb' | 'effect' | 'mastering'
+  detected: boolean
+  confidence: number
+  signature: string
+  notes: string
+}
+
+export interface ProcessingDimension {
+  detectedPlugins: VSTPluginSignature[]
+  fxChainOrder: string[]         // detected order: ['Autotune', 'Compresor', 'Reverb']
+  fxChainLogicDetected: boolean  // sequential processing detected
+  reverbOnTopOfCompressed: boolean
+  pluginParameterLogic: string   // 'Lógica de parámetros (DAW)' | 'Error de renderizado (IA)'
+  tuningOrigin: string           // 'Voz movida hacia nota (DAW)' | 'Voz nació afinada (IA/Real)'
+  analogWarmth: string           // 'Emulación SSL/UAD' | 'Ruido sucio de difusión'
+  findings: string[]
+  verdict: string
+}
+
+export interface ForensicFileDimension {
+  containerFormat: string        // 'BWF', 'Standard WAV', 'MP3', 'AAC'
+  bitDepth: string               // '24 bits', '32 bits float', '16 bits'
+  sampleRateActual: number
+  bwfMetadata: boolean           // Broadcast Wave Format metadata
+  dawHeaderChunks: string        // detected DAW in header
+  conversionCount: number        // how many times converted
+  renderingSource: string        // 'Renderizado DAW profesional' | 'Compresión neuronal IA' | 'Grabación directa'
+  bitratePattern: string         // description
+  findings: string[]
+  verdict: string
+}
+
+export interface MDISMatrix {
+  synthesis: SynthesisDimension
+  audioEngine: AudioEngineDimension
+  processing: ProcessingDimension
+  forensicFile: ForensicFileDimension
+  unifiedVerdict: string
+  unifiedConfidence: number
+  decisionTree: string[]         // the path of decisions made
+  h6mId: string                  // H6M-AUDIT-2026-XXXXX
+}
+
+export interface MicroAutomationData {
+  detected: boolean
+  pitchAutomation: number        // smoothness of pitch changes (0-100)
+  filterAutomation: number       // smoothness of filter cutoff changes
+  volumeAutomation: number       // smoothness of volume changes
+  automationSmoothness: number   // overall: high = DAW smooth curves, low = AI abrupt
+  morphingPatterns: number       // 0-100: morphing detection (high = AI)
+  roundRobinVariation: number    // 0-100: round-robin in VIs (high = Kontakt/human)
   findings: string[]
   verdict: string
 }
@@ -87,9 +177,9 @@ export interface AnalysisResult {
 
   // === 3-TIER ORIGIN CLASSIFICATION ===
   originCategory: OriginCategory
-  originLabel: string           // "Origen Humano Orgánico" | "Producido en DAW - Origen Humano" | "Generado por IA"
-  originDesc: string            // Professional analysis description
-  originEmoji: string           // "🟢" | "🔵" | "🔴"
+  originLabel: string
+  originDesc: string
+  originEmoji: string
 
   // Core
   aiProbability: number
@@ -107,37 +197,43 @@ export interface AnalysisResult {
   harmonicScore: number
   overallScore: number
 
-  // === NEW: Phase Coherence ("Grid" vs "Phase Coherence") ===
+  // Phase Coherence
   phaseCoherence: PhaseCoherenceData
 
-  // === NEW: Harmonic Purity & Noise Floor ===
-  harmonicPurity: number        // 0-100: plugin harmonics vs AI noise
-  noiseFloorLevel: number       // 0-100: AI diffusion noise floor detection
+  // Harmonic Purity & Noise Floor
+  harmonicPurity: number
+  noiseFloorLevel: number
   harmonicPurityFindings: string[]
   noiseFloorFindings: string[]
 
-  // === NEW: FX Chain Analysis ===
+  // FX Chain Analysis
   fxChain: FXChainAnalysis
 
-  // === NEW: Biological Traces ===
+  // Biological Traces
   biologicalTraces: BiologicalTraces
 
-  // === NEW: DAW Production Detection ===
+  // DAW Production Detection
   dawProduction: DAWProduction
 
-  // 1. Composition Logic / Timbre Fatigue
+  // Micro-Automation & Round-Robin
+  microAutomation: MicroAutomationData
+
+  // MDIS 4-Dimension Matrix
+  mdis: MDISMatrix
+
+  // Timbre Fatigue / Composition
   timbreFatigueScore: number
   variationScore: number
   driftScore: number
   timbreData: TimbrePoint[]
 
-  // 2. Lyric / Prompt Residue Analysis
+  // Lyric / Prompt Residue
   lyricPredictability: number
   lyricHallucination: number
   lyricVerdict: string
   lyricFindings: LyricFinding[]
 
-  // 3. Model Fingerprint / Version Attribution
+  // Model Fingerprint
   modelFingerprint: {
     encoderSignature: string
     decoderProfile: string
@@ -146,10 +242,10 @@ export interface AnalysisResult {
     notes: string
   }
 
-  // 4. Blockchain Certificate
+  // Blockchain Certificate
   blockchainCert: BlockchainCert
 
-  // 5. Stem Analysis
+  // Stem Analysis
   voiceAiScore: number
   instrumentalAiScore: number
   stemVerdict: string
