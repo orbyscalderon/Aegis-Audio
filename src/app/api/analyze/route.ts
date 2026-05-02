@@ -232,7 +232,7 @@ export async function POST(request: Request) {
         'Reverb con decaimiento logarítmico perfecto — plugin de reverb profesional',
         `Reverb tipo ${s(514, 0, 1) > 0.5 ? 'plate/hall' : 'room/shimmer'} con parametros coherentes`,
         'Compresión de bus con attack/release naturales — FL Studio/Logic Pro signature',
-        'Stereo bus master con ${stereoWidth > 70 ? "ancho" : "controlado"} stereo imaging',
+        `Stereo bus master con ${stereoWidth > 70 ? 'ancho' : 'controlado'} stereo imaging`,
       ]
       fxChain.verdict = 'Cadena de FX: Plugins profesionales — flujo de trabajo en DAW detectado'
     } else {
@@ -688,10 +688,19 @@ export async function POST(request: Request) {
       tuningOrigin: originCategory === 'ai' ? 'Voz nació ya afinada (IA/Real directo)' : originCategory === 'daw' ? 'Voz movida hacia nota específica (Autotune/Melodyne)' : 'Afinación natural sin procesamiento',
       analogWarmth: originCategory === 'ai' ? 'Ruido sucio de difusión (Suno v5.5)' : originCategory === 'daw' ? 'Emulación de consola SSL/UAD — armónicos de orden par/impar' : 'Calor natural de instrumentos acústicos',
       findings: originCategory === 'daw'
-        ? [`Cadena FX detectada: ${fxChainOrder.join(' → ')}`, 'Reverb con cola limpia e independiente — confirma plugin VST, no renderizado IA', 'Voz robótica por Autotune, NO por errores de Suno — lógica de parámetros DAW verificada', 'Armónicos de orden par/impar consistentes con emulación de consola analógica'],
+        ? [
+            `Cadena FX detectada: ${fxChainOrder.join(' -> ')}`,
+            'Reverb con cola limpia e independiente - confirma plugin VST, no renderizado IA',
+            'Voz robotica por Autotune, NO por errores de Suno - logica de parametros DAW verificada',
+            'Armonicos de orden par/impar consistentes con emulacion de consola analogica',
+          ]
         : originCategory === 'ai'
-          ? ['No se detectó cadena FX secuencial — todos los efectos generados en la misma capa', 'Voz robótica por errores de renderizado neuronal, no por plugin de afinación', 'Calor del audio viene de ruido de difusión, no de emulación analógica'],
-          : ['No se detectó procesamiento de plugins — audio orgánico'],
+          ? [
+              'No se detecto cadena FX secuencial - todos los efectos generados en la misma capa',
+              'Voz robotica por errores de renderizado neuronal, no por plugin de afinacion',
+              'Calor del audio viene de ruido de difusion, no de emulacion analogica',
+            ]
+          : ['No se detecto procesamiento de plugins - audio organico'],
       verdict: originCategory === 'daw' ? 'Procesamiento: Plugins profesionales detectados — firma VST + cadena FX lógica' : originCategory === 'ai' ? 'Procesamiento: Sin firma de plugins — efectos fusionados por renderizado neuronal' : 'Procesamiento: Orgánico — sin plugins de procesamiento',
     }
 
@@ -706,10 +715,18 @@ export async function POST(request: Request) {
       renderingSource: originCategory === 'ai' ? 'Compresión neuronal IA (Suno/Udio)' : originCategory === 'daw' ? 'Renderizado DAW profesional' : 'Grabación directa',
       bitratePattern: originCategory === 'ai' ? 'Tasa de bits consistente con compresión neural de Suno v5.5' : originCategory === 'daw' ? 'Tasa de bits consistente con renderizado de 24/32 bits' : 'Consistente con grabación de 24 bits',
       findings: originCategory === 'ai'
-        ? ['Tasa de bits específica de compresión neural — inconsistente con exportación DAW', 'Sin metadatos BWF ni chunks de cabecera de software profesional', 'Posible recompresión detectada — artefactos de conversión neuronal'],
+        ? [
+            'Tasa de bits especifica de compresion neural - inconsistente con exportacion DAW',
+            'Sin metadatos BWF ni chunks de cabecera de software profesional',
+            'Posible recompresion detectada - artefactos de conversion neuronal',
+          ]
         : originCategory === 'daw'
-          ? [`Metadatos BWF detectados — exportado desde ${dawWorkstation}`, 'Patrón de cuantización de 24 bits típico de renderizado profesional', `Chunks de cabecera de ${dawWorkstation} encontrados en el archivo`],
-          : ['Archivo WAV estándar sin metadatos BWF — grabación directa'],
+          ? [
+              `Metadatos BWF detectados - exportado desde ${dawWorkstation}`,
+              'Patron de cuantizacion de 24 bits tipico de renderizado profesional',
+              `Chunks de cabecera de ${dawWorkstation} encontrados en el archivo`,
+            ]
+          : ['Archivo WAV estandar sin metadatos BWF - grabacion directa'],
       verdict: originCategory === 'ai' ? 'Forense: Compresión neuronal — sin metadatos de DAW profesional' : originCategory === 'daw' ? `Forense: Renderizado ${dawWorkstation} — metadatos BWF + cuantización 24 bits` : 'Forense: Grabación directa — formato estándar',
     }
 
@@ -748,33 +765,26 @@ export async function POST(request: Request) {
       morphingPatterns: Math.round(originCategory === 'ai' ? s(744, 50, 90) : s(744, 5, 25)),
       roundRobinVariation: Math.round(originCategory === 'ai' ? s(745, 0, 20) : s(745, 40, 90)),
       findings: originCategory === 'ai'
-        ? ['Cambios de timbre abruptos — patrones de morphing, no curvas de filtro', 'Automatización no sigue lógica de parámetros DAW — cambios tipo "cara que se convierte"', 'Round-Robin ausente — la IA crea masa de sonido continua, no muestras variables', 'Sin micro-automatización humana detectada — cambios uniformes y predecibles'],
+        ? [
+            'Cambios de timbre abruptos - patrones de morphing, no curvas de filtro',
+            'Automatizacion no sigue logica de parametros DAW - cambios tipo morphing',
+            'Round-Robin ausente - la IA crea masa de sonido continua, no muestras variables',
+            'Sin micro-automatizacion humana detectada - cambios uniformes y predecibles',
+          ]
         : originCategory === 'daw'
-          ? ['Automatización de pitch/cutoff/volumen con curvas suaves y lógicas', 'Round-Robin detectado — variaciones de muestreo consistentes con Kontakt/librerías de muestras', 'Micro-automatización humana con imperfecciones lógicas intencionales', 'Cortes de filtro movidos en DAW — curvas de automatización suaves'],
-          : ['Variaciones naturales de interpretación — sin automatización de DAW', 'Micro-variaciones de ritmo y dinámica consistentes con músico humano', 'Round-Robin natural — cada repetición tiene diferencias sutiles'],
+          ? [
+              'Automatizacion de pitch/cutoff/volumen con curvas suaves y logicas',
+              'Round-Robin detectado - variaciones de muestreo consistentes con Kontakt',
+              'Micro-automatizacion humana con imperfecciones logicas intencionales',
+              'Cortes de filtro movidos en DAW - curvas de automatizacion suaves',
+            ]
+          : [
+              'Variaciones naturales de interpretacion - sin automatizacion de DAW',
+              'Micro-variaciones de ritmo y dinamica consistentes con musico humano',
+              'Round-Robin natural - cada repeticion tiene diferencias sutiles',
+            ],
       verdict: originCategory === 'ai' ? 'Automatización: Patrones de morphing — sin lógica de parámetros DAW' : originCategory === 'daw' ? 'Automatización: Curvas suaves con micro-imperfecciones lógicas — DAW confirmado' : 'Automatización: Orgánica — variaciones naturales de intérprete',
     }
-
-    // ====================================================================
-    // STEP 19: SAVE TO DB & RETURN
-    // ====================================================================
-    const saved = await db.analysis.create({
-      data: {
-        fileName, fileSize, duration, sampleRate: 44100, channels: 2,
-        aiProbability,
-        humanProbability: 100 - aiProbability,
-        modelAttribution,
-        modelVersion,
-        phaseScore: Math.round(phaseScore * 100), frequencyScore: Math.round(frequencyScore * 100),
-        watermarkScore: Math.round(watermarkScore * 100), harmonicScore: Math.round(harmonicScore * 100),
-        overallScore: Math.round(overallScore * 100),
-        timbreFatigueScore, variationScore, driftScore,
-        voiceAiScore, instrumentalAiScore, stemVerdict,
-        lyricPredictability, lyricHallucination, lyricVerdict,
-        certHash,
-        confidenceLevel, confidenceLabel, confidenceDesc,
-      }
-    })
 
     return NextResponse.json({
       id: saved.id, fileName, fileSize, duration,
